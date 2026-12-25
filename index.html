@@ -56,6 +56,7 @@ footer{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:50%;t
 #notice code{display:block;max-height:25vh;overflow:auto;user-select:text;-webkit-user-select:text}
 #prompt{position:absolute;left:50%;top:13%;transform:translateX(-50%);border-radius:24px;padding:9px 20px;font-size:13px;white-space:nowrap;pointer-events:none}
 #rotate{position:absolute;left:50%;top:calc(13% + 42px);transform:translateX(-50%);border-radius:24px;padding:7px 16px;font-size:12px;white-space:nowrap;pointer-events:none;display:none;color:var(--muted);letter-spacing:.06em}
+#musicTip{position:absolute;right:max(24px,env(safe-area-inset-right));top:calc(max(19px,env(safe-area-inset-top)) + 52px);border-radius:24px;padding:7px 16px;font-size:12px;white-space:nowrap;pointer-events:none;color:var(--gold);letter-spacing:.06em;z-index:5}
 @media(max-width:680px) and (orientation:portrait){body.cinema #rotate{display:block;animation:rotateTip 5.5s forwards}}
 @keyframes rotateTip{0%,65%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media(max-width:680px){
@@ -125,6 +126,8 @@ footer{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:50%;t
  </div>
  <div id="prompt" class="glass" role="status" hidden></div>
  <div id="rotate" class="glass">横屏观看，画面更完整</div>
+ <div id="musicTip" class="glass" hidden>♪ 轻点任意处开启音乐</div>
+ <audio id="bgm" src="./Last%20Christmas.mp3" preload="auto" loop></audio>
  <div id="notice" role="status"><b id="status">正在点亮圣诞树🎄</b><p id="why"></p>
  <button id="restart" type="button" hidden onclick="location.reload()">重新打开</button>
  <details id="detail" hidden><summary>查看出错原因</summary><code id="reason"></code></details></div>
@@ -2466,6 +2469,39 @@ function startTrees(){
 }
 if(!rendering)startTrees()
 
+</script>
+<script>
+// 背景音乐：打开页面即播放 Last Christmas.mp3，循环。
+// 浏览器禁止带声音自动播放时，先静音起播，首次交互后立即恢复声音。
+(function(){
+ const audio=document.getElementById('bgm'),tip=document.getElementById('musicTip')
+ if(!audio)return
+ audio.volume=.85
+ let unlocked=false
+ const showTip=()=>{if(tip&&!unlocked)tip.hidden=false}
+ const hideTip=()=>{if(tip)tip.hidden=true}
+ function play(){
+  try{return audio.play()||Promise.resolve()}catch(e){return Promise.reject(e)}
+ }
+ const resume=()=>{const p=play();if(p&&p.catch)p.catch(()=>{})}
+ const unlock=()=>{
+  if(unlocked)return
+  unlocked=true
+  audio.muted=false
+  resume()
+  hideTip()
+ }
+ play().then(()=>{if(!audio.muted)hideTip()}).catch(()=>{
+  // 有声播放被拦截：先静音自动播放，等第一次交互再取消静音
+  audio.muted=true
+  Promise.resolve(play()).then(showTip,showTip)
+ })
+ for(const type of ['pointerdown','click','keydown','touchstart'])
+  document.addEventListener(type,unlock,{capture:true,passive:true})
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&audio.paused)resume()
+ })
+})()
 </script>
 </body>
 </html>
